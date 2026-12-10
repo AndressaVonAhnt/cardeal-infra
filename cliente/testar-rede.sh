@@ -161,10 +161,20 @@ fi
 # -------------------------------------------------------------
 secao "6. Internet: a empresa alcança o mundo de fora?"
 # -------------------------------------------------------------
+# Primeiro tenta o ping. Algumas redes (ex.: a da universidade)
+# bloqueiam o ping (ICMP) para fora, mesmo com a internet funcionando.
+# Por isso, se o ping falhar, tenta abrir um site por HTTPS: se o site
+# responder, o pacote atravessou o repasse, o firewall e o NAT do gw.
 if ping -c 1 -W 3 "$DNS_EXTERNO" >/dev/null 2>&1; then
     ok "Ping em ${DNS_EXTERNO}: roteamento e NAT do gw funcionando"
 else
-    falha "Sem resposta de ${DNS_EXTERNO}" "no gw: ip_forward = 1? regra MASQUERADE? (sudo iptables -t nat -S)"
+    codigo=$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' https://www.google.com 2>/dev/null)
+    if [ -n "$codigo" ] && [ "$codigo" != "000" ]; then
+        ok "https://www.google.com respondeu ${codigo}: roteamento e NAT do gw funcionando (o ping para ${DNS_EXTERNO} é bloqueado por esta rede)"
+    else
+        falha "Sem resposta de ${DNS_EXTERNO} (ping) nem de https://www.google.com" \
+              "no gw: ip_forward = 1? regra MASQUERADE? (sudo iptables -t nat -S)"
+    fi
 fi
 
 externo=$(resolve google.com)
